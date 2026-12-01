@@ -24,13 +24,36 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Dump the database
+      # The repo is public, so its logs are too. pg_dump error messages can quote parts of a
+      # connection string, and GitHub only masks the whole secret, not fragments. So the URI is
+      # split here, the password is masked on its own, and pg_dump only gets PG* variables.
+      - name: Read the connection string
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          docker run --rm -e DB_URL postgres:17 sh -c \
-            'pg_dump "$DB_URL" --format=custom --no-owner --no-privileges \
-               --schema=public --schema=auth --schema=storage' > db.dump
+          python3 -I - <<'EOF'
+          import os, sys, urllib.parse as u
+          try:
+              p = u.urlsplit(os.environ.get('DB_URL', '').strip())
+              port = p.port or 5432
+              if p.scheme not in ('postgres', 'postgresql') or not p.hostname or not p.username or not p.password:
+                  raise ValueError
+          except ValueError:
+              print('::error::SUPABASE_DB_URL is not a valid postgresql:// URI. If the database password '
+                    'has characters such as / # ? or spaces, reset it to letters and digits only.')
+              sys.exit(1)
+          password = u.unquote(p.password)
+          for value in {password, p.password}:
+              print(f'::add-mask::{value}')
+          with open('pg.env', 'w') as f:
+              f.write(f'PGHOST={p.hostname}\nPGPORT={port}\nPGUSER={u.unquote(p.username)}\n'
+                      f'PGPASSWORD={password}\nPGDATABASE={p.path.lstrip("/") or "postgres"}\nPGSSLMODE=require\n')
+          EOF
+      - name: Dump the database
+        run: |
+          docker run --rm --env-file pg.env postgres:17 pg_dump --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --schema=storage > db.dump
+          rm -f pg.env
           test -s db.dump
       - name: Encrypt
         env:
