@@ -88,8 +88,10 @@ npx supabase link --project-ref <project-ref>
 ```
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
+
+Without `--remote`, this version of the CLI pushes to the local database. Answer **Yes** when it asks to apply the migration.
 
 ### 2. GitHub repository
 
