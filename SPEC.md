@@ -39,7 +39,7 @@ The app tracks **leagues, teams, rosters, match results and standings**. It does
 | Role | Who | Can do |
 |---|---|---|
 | **User** | Anyone with an account | Create leagues, join leagues, see the leagues they belong to |
-| **League admin** | The user who created the league | Edit league settings and status, enter, edit and delete results, swap roster Pokémon, remove teams, manage the public link. Can **optionally** create a team and play like any player |
+| **League admin** | The user who created the league | Edit league settings and status, enter, edit and delete results, swap roster Pokémon, remove teams, manage the public link, delete the league. Can **optionally** create a team and play like any player |
 | **Player** | A user who joined a league | Create and edit their own team (one per league), view everything in the league |
 | **Spectator** | Anyone with a league's public link, no account needed | View the league read-only, if the admin turned the link on |
 | **Site owner** | Whoever runs the deployment | Reset passwords and fix data from the Supabase dashboard. No in-app UI |
@@ -146,6 +146,13 @@ If not, the app shows a list of what is missing ("ash: no team", "misty's Cerule
 - The link shows Overview, Leaderboard, Teams, team pages, Match history and Rules. It shows nothing that can be edited, and no Settings.
 - The admin can turn the link off or regenerate it. Regenerating it breaks the old link.
 
+### 3.11 Delete a league (admin only)
+
+- The admin can delete the league from Settings, in any status.
+- To confirm, the admin types the league name exactly (case-sensitive; spaces around it are ignored).
+- Deleting removes everything: members, teams, rosters, roster changes, matches, the join password and all uploaded images. The public link stops working. It cannot be undone.
+- The app deletes the images first, because only the admin of an existing league may delete them, then calls `delete_league`.
+
 ## 4. League status
 
 Statuses: `new` → `drafting` → `in_progress` → `finished`.
@@ -163,6 +170,7 @@ Statuses: `new` → `drafting` → `in_progress` → `finished`.
 | Roster swap (admin, §3.5) | no | no | yes | no |
 | Enter, edit or delete results (admin) | no | no | yes | no |
 | Remove a member with no team, or a team with no matches (admin) | yes | yes | yes | no |
+| Delete the league (admin, §3.11) | yes | yes | yes | yes |
 | Edit league settings (admin) | all | all | name, rules, playoff spots, public link | public link only |
 
 ## 5. Data model (logical)
@@ -264,6 +272,7 @@ Server-side functions (in `supabase/migrations/`):
 - `join_league(code, password)` – checks the password, status and max players, then adds the member.
 - `update_league(...)`, `set_league_status(...)`, `season_start_problems(...)` – admin settings and status changes, with the §4 and §3.9 rules.
 - `remove_member(...)`, `remove_team(...)` – §3.8.
+- `delete_league(league_id, confirm_name)` – §3.11.
 - `swap_pokemon(pokemon_id, new_name, new_image_path)` – admin only. Changes the Pokémon and writes `roster_changes`.
 - `get_league(code)` and `get_public_league(token)` – return a whole league (teams, rosters, matches, swaps) in one call, for members and for the public link. The public version hides user IDs and the member list.
 - `ping()` – for the keep-alive workflow.
@@ -321,6 +330,7 @@ Notes and caveats:
 | R5 | Incomplete rosters at season start | Moving to `in_progress` requires every player, the admin included if playing, to have a complete team (§3.9) |
 | R6 | Roster editing during `new` | Not allowed. Rosters are filled during `drafting` |
 | R7 | Does the admin have a `league_members` row? | Yes, always |
+| R8 | Can the admin delete a league? | Yes, in any status, by typing the league name to confirm (§3.11) |
 
 ## 12. Still open
 

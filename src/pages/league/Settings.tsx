@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { formToArgs, leagueToForm, LeagueFields } from '../../components/LeagueForm'
-import { Button, Card, ErrorBox, Notice, PageTitle, StatusBadge } from '../../components/ui'
-import { deleteTeamFolder } from '../../lib/images'
+import { Button, Card, ErrorBox, Field, Input, Notice, PageTitle, StatusBadge } from '../../components/ui'
+import { deleteLeagueImages, deleteTeamFolder } from '../../lib/images'
 import { useLeague } from '../../lib/league'
 import { errorMessage, supabase } from '../../lib/supabase'
 import { STATUS_LABEL, STATUS_ORDER, type LeagueStatus } from '../../lib/types'
@@ -273,6 +273,78 @@ function PlayersSection() {
   )
 }
 
+/** SPEC §3.11: admin only, any status, confirmed by typing the league name. */
+function DeleteLeagueSection() {
+  const { data } = useLeague()
+  const { league, teams, matches } = data
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [confirmName, setConfirmName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const matchesName = confirmName.trim() === league.name
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!matchesName) return
+    setError(null)
+    setBusy(true)
+    // Images first: removing them needs admin rights in a league that still exists.
+    await deleteLeagueImages(league.id)
+    const { error } = await supabase.rpc('delete_league', { p_league_id: league.id, p_confirm_name: confirmName })
+    if (error) {
+      setBusy(false)
+      setError(errorMessage(error))
+      return
+    }
+    navigate('/', { replace: true })
+  }
+
+  return (
+    <Card className="border-danger/40">
+      <h3 className="mb-1 font-semibold text-danger">Delete league</h3>
+      <p className="mb-3 text-sm text-ink-2">
+        Deletes the league for everyone: {teams.length} team(s), their rosters and pictures, and {matches.length} match
+        result(s). The public link stops working. This cannot be undone.
+      </p>
+      {!open ? (
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          Delete this league…
+        </Button>
+      ) : (
+        <form onSubmit={submit} className="space-y-3">
+          <Field label={`Type the league name to confirm: ${league.name}`}>
+            <Input value={confirmName} onChange={(e) => setConfirmName(e.target.value)} autoComplete="off" autoFocus />
+          </Field>
+          <ErrorBox message={error} />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              variant="danger"
+              busy={busy}
+              disabled={!matchesName}
+              className="enabled:bg-danger enabled:text-white enabled:hover:bg-danger/90"
+            >
+              Delete league permanently
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setOpen(false)
+                setConfirmName('')
+                setError(null)
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  )
+}
+
 export function Settings() {
   const { isAdmin, base } = useLeague()
   if (!isAdmin) return <Navigate to={base} replace />
@@ -283,6 +355,7 @@ export function Settings() {
       <PlayersSection />
       <PublicLinkSection />
       <SettingsSection />
+      <DeleteLeagueSection />
     </div>
   )
 }

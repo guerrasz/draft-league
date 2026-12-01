@@ -58,3 +58,22 @@ export async function deleteTeamFolder(leagueId: string, teamId: string): Promis
   }
   await deleteImages(data.map((f) => `${leagueId}/${teamId}/${f.name}`))
 }
+
+/** All images of a league: <league_id>/<team_id>/<file>. Best effort, like deleteImages. */
+export async function deleteLeagueImages(leagueId: string): Promise<void> {
+  const { data: folders, error } = await supabase.storage.from('images').list(leagueId, { limit: 1000 })
+  if (error) {
+    console.warn('Could not list league images', error)
+    return
+  }
+  for (const folder of folders) {
+    const { data: files, error: listError } = await supabase.storage
+      .from('images')
+      .list(`${leagueId}/${folder.name}`, { limit: 1000 })
+    if (listError) {
+      console.warn('Could not list team images', listError)
+      continue
+    }
+    await deleteImages(files.map((f) => `${leagueId}/${folder.name}/${f.name}`))
+  }
+}

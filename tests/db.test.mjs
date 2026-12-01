@@ -226,6 +226,30 @@ test('finished: everything read-only; one step back reopens results', async () =
   await ok(s.admin.c.from('matches').insert({ league_id: s.leagueId, team_a_id: s.t1, team_b_id: s.ta, games_a: 2, games_b: 1 }))
 })
 
+test('delete league: admin only, name must match, everything goes', async () => {
+  // The main test league: has teams, rosters, matches, a swap and images.
+  await fails(s.p1.c.rpc('delete_league', { p_league_id: s.leagueId, p_confirm_name: 'Renamed' }), /Only the league admin/)
+  await fails(s.admin.c.rpc('delete_league', { p_league_id: s.leagueId, p_confirm_name: 'renamed' }), /does not match/)
+  const files = await ok(s.admin.c.storage.from('images').list(`${s.leagueId}/${s.t2}`))
+  assert.ok(files.length > 0, 'team logo exists before delete')
+
+  // Like the app: remove the images first (needs admin rights in a league that still exists).
+  for (const folder of await ok(s.admin.c.storage.from('images').list(s.leagueId))) {
+    const inner = await ok(s.admin.c.storage.from('images').list(`${s.leagueId}/${folder.name}`))
+    await ok(s.admin.c.storage.from('images').remove(inner.map((f) => `${s.leagueId}/${folder.name}/${f.name}`)))
+  }
+  assert.deepEqual(await ok(s.admin.c.storage.from('images').list(s.leagueId)), [])
+
+  await ok(s.admin.c.rpc('delete_league', { p_league_id: s.leagueId, p_confirm_name: ' Renamed ' }))
+  await fails(s.admin.c.rpc('get_league', { p_code: s.code }), /not a member/)
+  await fails(s.p2.c.rpc('get_league', { p_code: s.code }), /not a member/)
+  assert.deepEqual(await ok(s.p2.c.from('teams').select('id').eq('league_id', s.leagueId)), [])
+  assert.deepEqual(await ok(s.p2.c.from('team_pokemon').select('id').eq('league_id', s.leagueId)), [])
+  assert.deepEqual(await ok(s.p2.c.from('matches').select('id').eq('league_id', s.leagueId)), [])
+  // Anonymous callers cannot use the function at all.
+  await fails(client().rpc('delete_league', { p_league_id: s.leagueId, p_confirm_name: 'x' }))
+})
+
 test('removing a team without matches cleans up membership', async () => {
   const league2 = await ok(s.admin.c.rpc('create_league', {
     p_name: `Second ${run}`, p_join_password: 'pika', p_pokemon_per_team: 6, p_max_players: null,
