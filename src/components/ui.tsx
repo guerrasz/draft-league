@@ -71,10 +71,10 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 const STATUS_STYLE: Record<LeagueStatus, string> = {
-  new: 'bg-sky-100 text-sky-800',
-  drafting: 'bg-amber-100 text-amber-800',
-  in_progress: 'bg-emerald-100 text-emerald-800',
-  finished: 'bg-slate-200 text-slate-700',
+  new: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  drafting: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  in_progress: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+  finished: 'bg-slate-200 text-slate-700 dark:bg-slate-500/20 dark:text-slate-300',
 }
 
 export function StatusBadge({ status }: { status: LeagueStatus }) {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { ThemeToggle } from './ThemeToggle'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { username, signOut } = useAuth()
@@ -19,20 +20,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             </svg>
             Draft League
           </Link>
-          {username && (
-            <div className="flex items-center gap-3 text-sm">
-              <span className="text-ink-2">{username}</span>
-              <button
-                className="rounded-lg px-2 py-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
-                onClick={async () => {
-                  await signOut()
-                  navigate('/login')
-                }}
-              >
-                Log out
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-sm">
+            <ThemeToggle />
+            {username && (
+              <>
+                <span className="text-ink-2">{username}</span>
+                <button
+                  className="rounded-lg px-2 py-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                  onClick={async () => {
+                    await signOut()
+                    navigate('/login')
+                  }}
+                >
+                  Log out
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>

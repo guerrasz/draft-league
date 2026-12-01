@@ -131,7 +131,7 @@ function SettingsSection() {
       <form onSubmit={submit} className="space-y-4">
         <LeagueFields values={values} onChange={setValues} status={league.status} />
         <ErrorBox message={error} />
-        {saved && <p className="text-sm text-emerald-700">Saved.</p>}
+        {saved && <p className="text-sm text-success">Saved.</p>}
         <Button type="submit" busy={busy} disabled={league.status === 'finished'}>
           Save settings
         </Button>
