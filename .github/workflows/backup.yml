@@ -33,15 +33,32 @@ jobs:
         run: |
           python3 -I - <<'EOF'
           import os, sys, urllib.parse as u
-          try:
-              p = u.urlsplit(os.environ.get('DB_URL', '').strip())
-              port = p.port or 5432
-              if p.scheme not in ('postgres', 'postgresql') or not p.hostname or not p.username or not p.password:
-                  raise ValueError
-          except ValueError:
-              print('::error::SUPABASE_DB_URL is not a valid postgresql:// URI. If the database password '
-                    'has characters such as / # ? or spaces, reset it to letters and digits only.')
+          def fail(reason):
+              # Never print the value itself, only what is wrong with it.
+              print(f'::error::SUPABASE_DB_URL: {reason}')
               sys.exit(1)
+
+          raw = os.environ.get('DB_URL', '').strip()
+          if not raw:
+              fail('the secret is empty.')
+          if not raw.startswith(('postgresql://', 'postgres://')):
+              fail('it must be the URI that starts with postgresql:// (Connect → Session pooler → URI), '
+                   'not just the password or the key=value form.')
+          if '[' in raw or ']' in raw:
+              fail('it still contains [ or ]. Replace [YOUR-PASSWORD] including the brackets.')
+          if raw.count('@') == 0:
+              fail('there is no @ between the password and the host.')
+          try:
+              p = u.urlsplit(raw)
+              port = p.port or 5432
+          except ValueError:
+              fail('the host or port could not be read. The password probably has a / # ? or space; '
+                   'reset it to letters and digits only.')
+          if not p.hostname or 'pooler.supabase.com' not in p.hostname:
+              fail('the host is not a pooler.supabase.com address. Use the Session pooler string.')
+          if not p.username or not p.password:
+              fail('the user or password part is missing. The password probably has a / # ? or space; '
+                   'reset it to letters and digits only.')
           password = u.unquote(p.password)
           for value in {password, p.password}:
               print(f'::add-mask::{value}')
